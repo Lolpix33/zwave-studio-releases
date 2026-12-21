@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://api.github.com https://raw.githubusercontent.com https://*.trycloudflare.com; base-uri 'none'; form-action 'none'">
+<title>Z-WAVE PODCAST · collegamento allo studio</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0B0A09; color: #EDE6DC; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { display: grid; place-items: center; padding: 24px; }
+  .card { width: min(440px, 100%); text-align: center; }
+  .mark { font-weight: 800; letter-spacing: .14em; font-size: 13px; color: #FF6A3D; margin-bottom: 28px; }
+  .mark b { color: #EDE6DC; }
+  h1 { font-size: 22px; line-height: 1.25; margin: 0 0 10px; font-weight: 700; }
+  p { margin: 0; color: #B9AFA3; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #FF6A3D; margin: 0 auto 22px; animation: p 1.4s ease-in-out infinite; }
+  .err .dot { background: #E63946; animation: none; }
+  @keyframes p { 50% { opacity: .25; } }
+  @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
+</style>
+</head>
+<body>
+<div class="card" id="card">
+  <div class="mark">Z-WAVE <b>PODCAST</b></div>
+  <div class="dot"></div>
+  <h1 id="t">Ti sto collegando allo studio…</h1>
+  <p id="s">Un attimo.</p>
+</div>
+<script>
+(function () {
+  'use strict';
+  var API = 'https://api.github.com/repos/Lolpix33/zwave-studio-releases/contents/gw.json?ref=gw';
+  var RAW = 'https://raw.githubusercontent.com/Lolpix33/zwave-studio-releases/gw/gw.json';
+  var code = (location.hash || '').slice(1).replace(/[^A-Za-z0-9_-]/g, '');
+  var t = document.getElementById('t'), s = document.getElementById('s'), card = document.getElementById('card');
+  function say(a, b, bad) { t.textContent = a; s.textContent = b; card.className = 'card' + (bad ? ' err' : ''); }
+  if (!/^[A-Za-z0-9_-]{16,40}$/.test(code)) return say('Link non valido', 'Controlla di aver copiato tutto il link, oppure chiedine uno nuovo alla regia.', true);
+  if (!window.crypto || !crypto.subtle || !window.fetch) return say('Browser troppo vecchio', 'Apri il link con Chrome, Edge, Firefox o Safari aggiornati.', true);
+  var enc = new TextEncoder();
+  function hex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
+  function bytes(b) { var x = atob(b), u = new Uint8Array(x.length); for (var i = 0; i < x.length; i++) u[i] = x.charCodeAt(i); return u; }
+  function readBeacon() {
+    return fetch(API + '&t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (j) { return JSON.parse(atob(String(j.content || '').replace(/\s/g, ''))); })
+      .catch(function () { return fetch(RAW + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); });
+  }
+  function unseal(box) {
+    var raw = bytes(box);
+    return crypto.subtle.digest('SHA-256', enc.encode('zw-key:' + code))
+      .then(function (k) { return crypto.subtle.importKey('raw', k, 'AES-GCM', false, ['decrypt']); })
+      .then(function (key) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, key, raw.slice(12)); })
+      .then(function (pt) { return new TextDecoder().decode(pt); });
+  }
+  var id = null, origin = null, lastRead = 0, tries = 0;
+  function alive(o) { return fetch(o + '/ping', { cache: 'no-store' }).then(function (r) { return r.ok; }, function () { return false; }); }
+  function step() {
+    tries++;
+    var need = !origin || Date.now() - lastRead > 60000;
+    var p = need ? readBeacon().then(function (g) {
+      lastRead = Date.now();
+      var box = g && g.e && g.e[id];
+      if (!box) { origin = null; throw new Error('missing'); }
+      return unseal(box).then(function (u) { var x = new URL(u); if (x.protocol !== 'https:') throw new Error('bad'); origin = x.origin; });
+    }) : Promise.resolve();
+    p.then(function () { return alive(origin); }).then(function (ok) {
+      if (ok) { say('Studio trovato', 'Ti porto dentro…'); location.replace(origin + '/g/' + code); return; }
+      say('Lo studio non è ancora acceso', 'Resta su questa pagina: ti collego da solo appena la regia lo accende.');
+      setTimeout(step, 6000);
+    }).catch(function (e) {
+      if (e && e.message === 'missing') say('Questo link non è attivo', 'Forse la puntata è finita o il link è stato chiuso. Se dovevi entrare adesso, scrivi alla regia: questa pagina riprova da sola.', true);
+      else say('Lo studio non è ancora acceso', 'Resta su questa pagina: ti collego da solo appena la regia lo accende.');
+      setTimeout(step, e && e.message === 'missing' ? 60000 : 15000);
+    });
+  }
+  crypto.subtle.digest('SHA-256', enc.encode('zw-id:' + code)).then(function (h) { id = hex(h).slice(0, 24); step(); });
+})();
+</script>
+</body>
+</html>
