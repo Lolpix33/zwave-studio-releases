@@ -33,6 +33,7 @@
 <script>
 (function () {
   'use strict';
+  window.addEventListener('hashchange', function () { location.reload(); });
   var API = 'https://api.github.com/repos/Lolpix33/zwave-studio-releases/contents/gw.json?ref=gw';
   var RAW = 'https://raw.githubusercontent.com/Lolpix33/zwave-studio-releases/gw/gw.json';
   var code = (location.hash || '').slice(1).replace(/[^A-Za-z0-9_-]/g, '');
