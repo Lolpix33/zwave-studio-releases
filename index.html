@@ -57,7 +57,7 @@
       .then(function (key) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, key, raw.slice(12)); })
       .then(function (pt) { return new TextDecoder().decode(pt); });
   }
-  var id = null, origin = null, lastRead = 0, tries = 0;
+  var id = null, origin = null, lastRead = 0, tries = 0, absent = 0;
   function alive(o) { return fetch(o + '/ping', { cache: 'no-store' }).then(function (r) { return r.ok; }, function () { return false; }); }
   function step() {
     tries++;
@@ -73,9 +73,11 @@
       say('Lo studio non è ancora acceso', 'Resta su questa pagina: ti collego da solo appena la regia lo accende.');
       setTimeout(step, 6000);
     }).catch(function (e) {
+      // link appena creato: lo studio lo pubblica qualche secondo dopo. Si riprova subito, senza spaventare chi entra
+      if (e && e.message === 'missing' && ++absent < 9) { say('Sto cercando lo studio', 'Un momento: ti collego da solo appena è pronto.'); setTimeout(step, 4000); return; }
       if (e && e.message === 'missing') say('Questo link non è attivo', 'Forse la puntata è finita o il link è stato chiuso. Se dovevi entrare adesso, scrivi alla regia: questa pagina riprova da sola.', true);
       else say('Lo studio non è ancora acceso', 'Resta su questa pagina: ti collego da solo appena la regia lo accende.');
-      setTimeout(step, e && e.message === 'missing' ? 60000 : 15000);
+      setTimeout(step, e && e.message === 'missing' ? 45000 : 15000);
     });
   }
   crypto.subtle.digest('SHA-256', enc.encode('zw-id:' + code)).then(function (h) { id = hex(h).slice(0, 24); step(); });
