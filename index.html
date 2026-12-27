@@ -77,7 +77,7 @@
       if (e && e.message === 'missing' && ++absent < 9) { say('Sto cercando lo studio', 'Un momento: ti collego da solo appena è pronto.'); setTimeout(step, 4000); return; }
       if (e && e.message === 'missing') say('Questo link non è attivo', 'Forse la puntata è finita o il link è stato chiuso. Se dovevi entrare adesso, scrivi alla regia: questa pagina riprova da sola.', true);
       else say('Lo studio non è ancora acceso', 'Resta su questa pagina: ti collego da solo appena la regia lo accende.');
-      setTimeout(step, e && e.message === 'missing' ? 45000 : 15000);
+      setTimeout(step, e && e.message === 'missing' && absent > 18 ? 45000 : 15000);
     });
   }
   crypto.subtle.digest('SHA-256', enc.encode('zw-id:' + code)).then(function (h) { id = hex(h).slice(0, 24); step(); });
